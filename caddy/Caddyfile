@@ -26,7 +26,7 @@ asoftfacade.com {
         reverse_proxy asoftfacade:2368
     }
 
-    encode gzip
+    encode zstd gzip
     import snippets/SecurityHeaders
 }
 
@@ -42,7 +42,7 @@ gokana.club {
         reverse_proxy gokana:8080
     }
 
-    encode gzip
+    encode zstd gzip
     import snippets/SecurityHeaders
 }
 
@@ -64,6 +64,6 @@ adistant.cloud {
         reverse_proxy adistantcloud:1212
     }
 
-    encode gzip
+    encode zstd gzip
     import snippets/SecurityHeaders
 }
