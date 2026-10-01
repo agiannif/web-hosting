@@ -49,6 +49,7 @@ services:
       url: https://${GHOST_DOMAIN}
       database__client: sqlite3
       database__connection__filename: /var/lib/ghost/content/data/ghost.db
+      security__staffDeviceVerification: false
       NODE_OPTIONS: "--max-old-space-size=380"
     volumes:
       - ./data/asoftfacade/ghost:/var/lib/ghost/content
