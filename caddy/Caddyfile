@@ -1,78 +1,78 @@
 {
-    servers {
-        import snippets/CloudflareProxies
-    }
+	servers {
+		import snippets/CloudflareProxies
+	}
 }
 
 asoftfacade.com {
-    import snippets/Logging
+	import snippets/Logging
 
-    # Try serving images from disk, fall back to Ghost if not found
-    handle /content/images/* {
-        root * /var/lib/ghost
+	# Try serving images from disk, fall back to Ghost if not found
+	handle /content/images/* {
+		root * /var/lib/ghost
 
-        @notExists not file
-        handle @notExists {
-            import snippets/ReverseProxy asoftfacade:2368
-        }
+		@notExists not file
+		handle @notExists {
+			import snippets/ReverseProxy asoftfacade:2368
+		}
 
-        header Cache-Control "public, max-age=86400, must-revalidate"
-        file_server
-    }
+		header Cache-Control "public, max-age=86400, must-revalidate"
+		file_server
+	}
 
-    # Skinnyform handler
-    handle /skinnyform/send {
-        import snippets/ReverseProxy skinnyform:3000
-    }
+	# Skinnyform handler
+	handle /skinnyform/send {
+		import snippets/ReverseProxy skinnyform:3000
+	}
 
-    # Default Ghost handler
-    handle {
-        import snippets/ReverseProxy asoftfacade:2368
-    }
+	# Default Ghost handler
+	handle {
+		import snippets/ReverseProxy asoftfacade:2368
+	}
 
-    encode zstd gzip
-    import snippets/SecurityHeaders
+	encode zstd gzip
+	import snippets/SecurityHeaders
 }
 
 www.asoftfacade.com {
-    import snippets/Logging
-    redir https://asoftfacade.com{uri} permanent
+	import snippets/Logging
+	redir https://asoftfacade.com{uri} permanent
 }
 
 gokana.club {
-    import snippets/Logging
+	import snippets/Logging
 
-    handle {
-        import snippets/ReverseProxy gokana:8080
-    }
+	handle {
+		import snippets/ReverseProxy gokana:8080
+	}
 
-    encode zstd gzip
-    import snippets/SecurityHeaders
+	encode zstd gzip
+	import snippets/SecurityHeaders
 }
 
 www.gokana.club {
-    import snippets/Logging
-    redir https://gokana.club{uri} permanent
+	import snippets/Logging
+	redir https://gokana.club{uri} permanent
 }
 
 adistant.cloud {
-    import snippets/Logging
+	import snippets/Logging
 
-    # Skinnyform handler
-    handle /skinnyform/send {
-        import snippets/ReverseProxy skinnyform:3000
-    }
+	# Skinnyform handler
+	handle /skinnyform/send {
+		import snippets/ReverseProxy skinnyform:3000
+	}
 
-    # Default adistantcloud handler
-    handle {
-        import snippets/ReverseProxy adistantcloud:1212
-    }
+	# Default adistantcloud handler
+	handle {
+		import snippets/ReverseProxy adistantcloud:1212
+	}
 
-    encode zstd gzip
-    import snippets/SecurityHeaders
+	encode zstd gzip
+	import snippets/SecurityHeaders
 }
 
 www.adistant.cloud {
-    import snippets/Logging
-    redir https://adistant.cloud{uri} permanent
+	import snippets/Logging
+	redir https://adistant.cloud{uri} permanent
 }
