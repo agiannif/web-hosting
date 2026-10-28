@@ -13,12 +13,10 @@ asoftfacade.com {
 
         @notExists not file
         handle @notExists {
-            header X-Served-By "Ghost-Direct"
             import snippets/ReverseProxy asoftfacade:2368
         }
 
         header Cache-Control "public, max-age=86400, must-revalidate"
-        header X-Served-By "Caddy-Direct"
         file_server
     }
 
@@ -72,4 +70,9 @@ adistant.cloud {
 
     encode zstd gzip
     import snippets/SecurityHeaders
+}
+
+www.adistant.cloud {
+    import snippets/Logging
+    redir https://adistant.cloud{uri} permanent
 }
