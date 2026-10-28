@@ -1,7 +1,15 @@
+# Rotate container logs so they can't grow without bound on the host.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   caddy:
     image: caddy:2-alpine
     restart: always
+    logging: *default-logging
     ports:
       - "80:80"
       - "443:443"
@@ -23,6 +31,7 @@ services:
   adistantcloud:
     image: agiannif/adistantcloud:latest
     restart: always
+    logging: *default-logging
     expose:
       - "1212"
     environment:
@@ -42,6 +51,7 @@ services:
   asoftfacade:
     image: ghost:6-alpine
     restart: always
+    logging: *default-logging
     expose:
       - "2368"
     environment:
@@ -65,6 +75,7 @@ services:
   gokana:
     image: agiannif/gokana:latest
     restart: always
+    logging: *default-logging
     expose:
       - "8080"
     environment:
@@ -81,6 +92,7 @@ services:
   skinnyform:
     image: agiannif/skinnyform:latest
     restart: always
+    logging: *default-logging
     expose:
       - "3000"
     environment:
