@@ -1,3 +1,9 @@
+{
+    servers {
+        import snippets/CloudflareProxies
+    }
+}
+
 asoftfacade.com {
     import snippets/Logging
 
@@ -8,7 +14,7 @@ asoftfacade.com {
         @notExists not file
         handle @notExists {
             header X-Served-By "Ghost-Direct"
-            reverse_proxy asoftfacade:2368
+            import snippets/ReverseProxy asoftfacade:2368
         }
 
         header Cache-Control "public, max-age=86400, must-revalidate"
@@ -18,12 +24,12 @@ asoftfacade.com {
 
     # Skinnyform handler
     handle /skinnyform/send {
-        reverse_proxy skinnyform:3000
+        import snippets/ReverseProxy skinnyform:3000
     }
 
     # Default Ghost handler
     handle {
-        reverse_proxy asoftfacade:2368
+        import snippets/ReverseProxy asoftfacade:2368
     }
 
     encode zstd gzip
@@ -39,7 +45,7 @@ gokana.club {
     import snippets/Logging
 
     handle {
-        reverse_proxy gokana:8080
+        import snippets/ReverseProxy gokana:8080
     }
 
     encode zstd gzip
@@ -56,12 +62,12 @@ adistant.cloud {
 
     # Skinnyform handler
     handle /skinnyform/send {
-        reverse_proxy skinnyform:3000
+        import snippets/ReverseProxy skinnyform:3000
     }
 
     # Default adistantcloud handler
     handle {
-        reverse_proxy adistantcloud:1212
+        import snippets/ReverseProxy adistantcloud:1212
     }
 
     encode zstd gzip

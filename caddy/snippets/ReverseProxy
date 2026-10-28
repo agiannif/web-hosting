@@ -1,0 +1,6 @@
+# Proxy to {args[0]}, passing only the resolved visitor address as X-Forwarded-For.
+# Caddy's default would forward the incoming chain from Cloudflare, whose leftmost
+# entries are client-controlled.
+reverse_proxy {args[0]} {
+	header_up X-Forwarded-For {client_ip}
+}
