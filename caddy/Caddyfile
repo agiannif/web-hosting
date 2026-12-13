@@ -7,8 +7,8 @@
 asoftfacade.com {
 	import snippets/Logging
 
-	# Try serving images and media from disk, fall back to Ghost if not found
-	@ghostContent path /content/images/* /content/media/*
+	# Try serving uploaded content from disk, fall back to Ghost if not found
+	@ghostContent path /content/images/* /content/media/* /content/files/*
 	handle @ghostContent {
 		root * /var/lib/ghost
 
