@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+# Reach the Ghost admin directly over SSH, bypassing Cloudflare.
+#
+# Use this to upload files larger than Cloudflare's request body limit
+# (100 MB on the Free plan), such as videos. While it runs, this machine
+# resolves the domain to itself and SSH forwards local port 443 to Caddy on
+# the server. Ctrl-C closes the tunnel and restores /etc/hosts.
+#
+# Run it on your own machine (macOS or Linux), not on the server.
+set -euo pipefail
+
+HOSTS_FILE="${HOSTS_FILE:-/etc/hosts}"
+HOSTS_MARKER="# ghost-admin-tunnel"
+DEFAULT_DOMAIN="asoftfacade.com"
+
+usage() {
+  cat <<EOF
+Usage: $(basename "$0") <ssh-host> [domain]
+
+Open an SSH tunnel so https://<domain> reaches the server's Caddy directly
+instead of going through Cloudflare. Use it for uploads Cloudflare rejects
+as too large.
+
+  ssh-host  host to connect to, as you would pass it to ssh (an alias from
+            ~/.ssh/config works)
+  domain    site to route through the tunnel (default: $DEFAULT_DOMAIN)
+
+Needs sudo: binding local port 443 and editing $HOSTS_FILE both require root.
+Your ~/.ssh/config and ssh-agent are passed through to the root ssh.
+
+Use a browser that honors /etc/hosts (Firefox or Chrome). Safari with iCloud
+Private Relay ignores it. To confirm requests skip Cloudflare:
+  curl -sI https://<domain>/ghost/ | grep -i cf-ray    # should print nothing
+
+Press Ctrl-C to close the tunnel and restore $HOSTS_FILE.
+EOF
+}
+
+die() { echo "error: $*" >&2; exit 1; }
+
+# Point the domain at this machine. Clears entries left by an earlier run first.
+add_hosts_entries() { # domain
+  remove_hosts_entries
+  if [ -s "$HOSTS_FILE" ] && [ -n "$(tail -c 1 "$HOSTS_FILE")" ]; then
+    echo | sudo tee -a "$HOSTS_FILE" >/dev/null
+  fi
+  printf '127.0.0.1 %s %s\n::1 %s %s\n' "$1" "$HOSTS_MARKER" "$1" "$HOSTS_MARKER" |
+    sudo tee -a "$HOSTS_FILE" >/dev/null
+}
+
+# -i.bak works with both GNU and BSD (macOS) sed.
+remove_hosts_entries() {
+  sudo sed -i.bak "/ $HOSTS_MARKER\$/d" "$HOSTS_FILE"
+  sudo rm -f "$HOSTS_FILE.bak"
+}
+
+# macOS caches lookups and ignores /etc/hosts changes until flushed.
+flush_dns_cache() {
+  if [ "$(uname)" = "Darwin" ]; then
+    sudo dscacheutil -flushcache
+    sudo killall -HUP mDNSResponder
+  fi
+}
+
+cleanup() {
+  echo "Closing tunnel and restoring $HOSTS_FILE"
+  remove_hosts_entries
+  flush_dns_cache
+}
+
+main() {
+  case "${1:-}" in -h | --help) usage; exit 0 ;; esac
+  if [ $# -lt 1 ]; then echo "error: ssh host is required" >&2; usage >&2; exit 2; fi
+  if [ $# -gt 2 ]; then echo "error: too many arguments" >&2; usage >&2; exit 2; fi
+
+  local ssh_host="$1" domain="${2:-$DEFAULT_DOMAIN}"
+  local ssh_config=()
+  if [ -f "$HOME/.ssh/config" ]; then ssh_config=(-F "$HOME/.ssh/config"); fi
+
+  sudo -v || die "sudo is required"
+
+  add_hosts_entries "$domain"
+  trap cleanup EXIT
+  trap 'exit 130' INT TERM
+  flush_dns_cache
+
+  echo "Tunneling https://$domain to Caddy on $ssh_host. Press Ctrl-C to close."
+  # -N: forward only, no remote shell. ExitOnForwardFailure: fail loudly if
+  # port 443 is taken instead of running without a tunnel.
+  sudo env SSH_AUTH_SOCK="${SSH_AUTH_SOCK:-}" ssh -N \
+    ${ssh_config[@]+"${ssh_config[@]}"} \
+    -o ExitOnForwardFailure=yes \
+    -o ServerAliveInterval=30 \
+    -L 443:127.0.0.1:443 \
+    "$ssh_host"
+}
+
+if [ "${BASH_SOURCE[0]}" = "$0" ]; then
+  main "$@"
+fi

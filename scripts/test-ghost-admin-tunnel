@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# Tests for ghost-admin-tunnel's argument handling and hosts file edits.
+# Runs against a temporary hosts file; needs no sudo, ssh or network.
+# Usage: scripts/test-ghost-admin-tunnel
+set -uo pipefail
+
+script="$(cd "$(dirname "$0")" && pwd)/ghost-admin-tunnel"
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+failures=0
+pass() { echo "PASS $1"; }
+fail() { echo "FAIL $1"; shift; printf '  %s\n' "$@"; failures=$((failures + 1)); }
+expect_eq() { # name expected actual
+  if [ "$2" = "$3" ]; then pass "$1"; else fail "$1" "expected: $2" "actual:   $3"; fi
+}
+
+# --- command line ---
+
+out=$("$script" --help 2>&1); status=$?
+expect_eq "--help exits 0" 0 "$status"
+case "$out" in *"Usage:"*) pass "--help prints usage" ;; *) fail "--help prints usage" "$out" ;; esac
+
+out=$("$script" 2>&1); status=$?
+expect_eq "missing ssh host exits 2" 2 "$status"
+case "$out" in *"ssh host is required"*) pass "missing ssh host explains why" ;; *) fail "missing ssh host explains why" "$out" ;; esac
+
+out=$("$script" a b c 2>&1); status=$?
+expect_eq "too many arguments exits 2" 2 "$status"
+
+# --- hosts file edits ---
+
+# Run the script's hosts functions on a scratch file. sudo is replaced with a
+# plain passthrough so the real edits run unprivileged on the temp file.
+hosts_run() { # hosts-file command...
+  HOSTS_FILE="$1" bash -c 'sudo() { "$@"; }; source "$1"; shift; "$@"' _ "$script" "${@:2}"
+}
+
+hosts="$tmp/hosts"
+printf '127.0.0.1 localhost\n10.0.0.5 nas.lan\n' > "$hosts"
+
+hosts_run "$hosts" add_hosts_entries example.com
+expect_eq "add points the domain at both loopback addresses" \
+  "$(printf '127.0.0.1 localhost\n10.0.0.5 nas.lan\n127.0.0.1 example.com # ghost-admin-tunnel\n::1 example.com # ghost-admin-tunnel')" \
+  "$(cat "$hosts")"
+
+hosts_run "$hosts" add_hosts_entries example.com
+expect_eq "adding again does not duplicate entries" 2 "$(grep -c 'ghost-admin-tunnel' "$hosts")"
+
+hosts_run "$hosts" remove_hosts_entries
+expect_eq "remove restores the original file" \
+  "$(printf '127.0.0.1 localhost\n10.0.0.5 nas.lan')" "$(cat "$hosts")"
+expect_eq "remove leaves no backup file behind" "absent" "$([ -e "$hosts.bak" ] && echo present || echo absent)"
+
+printf '127.0.0.1 localhost' > "$hosts"
+hosts_run "$hosts" add_hosts_entries example.com
+expect_eq "add starts a new line when the file lacks a trailing newline" \
+  "127.0.0.1 localhost" "$(head -n 1 "$hosts")"
+
+echo
+if [ "$failures" -eq 0 ]; then echo "all tests passed"; else echo "$failures test(s) failed"; exit 1; fi

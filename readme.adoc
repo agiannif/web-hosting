@@ -5,3 +5,17 @@
 = web hosting
 
 Some configuration I use to setup hosting for a few websites.
+
+== Uploading large files to Ghost
+
+Cloudflare rejects request bodies over 100 MB on the Free plan, so large video uploads fail in Ghost admin with "request is larger than the maximum file size the server allows".
+To upload one, open a tunnel from your own machine that reaches Caddy directly over SSH:
+
+[source,shell]
+----
+scripts/ghost-admin-tunnel my-server        # ssh host or ~/.ssh/config alias
+----
+
+While it runs, `asoftfacade.com` resolves to your machine and goes through the tunnel.
+Upload as usual in Firefox or Chrome (Safari with iCloud Private Relay ignores `/etc/hosts`), then press Ctrl-C to close the tunnel and restore `/etc/hosts`.
+Run `scripts/ghost-admin-tunnel --help` for details, and `scripts/test-ghost-admin-tunnel` to test it.
