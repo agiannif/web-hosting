@@ -28,6 +28,22 @@ case "$out" in *"ssh host is required"*) pass "missing ssh host explains why" ;;
 out=$("$script" a b c 2>&1); status=$?
 expect_eq "too many arguments exits 2" 2 "$status"
 
+# --- ssh-agent check ---
+# Root's ssh can only use keys from the caller's agent, so the script must stop
+# before sudo when the agent has none.
+
+agent_msg="no keys in ssh-agent"
+
+eval "$(ssh-agent -s)" >/dev/null
+out=$("$script" some-host 2>&1); status=$?
+ssh-agent -k >/dev/null
+expect_eq "empty ssh-agent exits 1" 1 "$status"
+case "$out" in *"$agent_msg"*) pass "empty ssh-agent explains the fix" ;; *) fail "empty ssh-agent explains the fix" "$out" ;; esac
+
+out=$(env -u SSH_AUTH_SOCK "$script" some-host 2>&1); status=$?
+expect_eq "missing ssh-agent exits 1" 1 "$status"
+case "$out" in *"$agent_msg"*) pass "missing ssh-agent explains the fix" ;; *) fail "missing ssh-agent explains the fix" "$out" ;; esac
+
 # --- hosts file edits ---
 
 # Run the script's hosts functions on a scratch file. sudo is replaced with a

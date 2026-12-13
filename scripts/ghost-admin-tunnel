@@ -26,7 +26,9 @@ as too large.
   domain    site to route through the tunnel (default: $DEFAULT_DOMAIN)
 
 Needs sudo: binding local port 443 and editing $HOSTS_FILE both require root.
-Your ~/.ssh/config and ssh-agent are passed through to the root ssh.
+Your ~/.ssh/config and ssh-agent are passed through to the root ssh. Your key
+must be loaded in ssh-agent (check with ssh-add -l); root can't read it from
+~/.ssh because ~ expands to root's home.
 
 Use a browser that honors /etc/hosts (Firefox or Chrome). Safari with iCloud
 Private Relay ignores it. To confirm requests skip Cloudflare:
@@ -76,6 +78,13 @@ main() {
   local ssh_host="$1" domain="${2:-$DEFAULT_DOMAIN}"
   local ssh_config=()
   if [ -f "$HOME/.ssh/config" ]; then ssh_config=(-F "$HOME/.ssh/config"); fi
+
+  # ssh runs as root below, which expands ~ in IdentityFile to root's home, so
+  # your keys are only usable through your agent.
+  ssh-add -l >/dev/null 2>&1 ||
+    die "no keys in ssh-agent; root's ssh can only use your keys through it. Load one with:
+  ssh-add --apple-use-keychain ~/.ssh/<key>    (macOS)
+  ssh-add ~/.ssh/<key>                         (Linux)"
 
   sudo -v || die "sudo is required"
 
